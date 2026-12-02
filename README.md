@@ -25,6 +25,24 @@ Station readings older than 12 hours are dropped, so an outage shows up as missi
 
 Run a single source with `--sources`, e.g. `--sources japan,austria`. The default run polls everything except `radnet`, which has its own hourly input.
 
+## Home sensor (Raspberry Pi)
+
+`pi/` holds the collector that feeds the home readings: it counts J305 Geiger tube pulses on a GPIO pin and sends CPM and µSv/h to Splunk HEC every 10 seconds. It is not part of the Splunk app itself.
+
+- `pi/radiation_monitor.py` — the collector. Configured with environment variables (`SPLUNK_HEC_URL`, `SPLUNK_HEC_TOKEN`, `SPLUNK_INDEX`, `VERIFY_TLS`, `GPIO_PIN`, ...). Events are buffered and retried while Splunk is unreachable.
+- `pi/install_radsensor.sh` — installs it as the `radsensor` systemd service (backs up the old unit first).
+- `pi/radiation.env.example` — template for `/etc/radsensor.env`. Never commit the real token.
+
+On the Pi:
+
+```bash
+cp pi/radiation.env.example pi/radiation.env   # then edit in the HEC token
+sudo bash pi/install_radsensor.sh
+journalctl -u radsensor -f
+```
+
+Each event carries `cpm`, `usvh`, `cpm_sigma` (1σ counting uncertainty), `window_s` and `total_counts`. If the service logs `GPIO busy`, another process or the `w1-gpio` overlay is holding the pin.
+
 ## Install in Splunk
 
 1. Copy this folder to `$SPLUNK_HOME/etc/apps/background_radiation`
