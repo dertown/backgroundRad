@@ -258,6 +258,13 @@ def summary_event(source_network: str, country: str, country_code: str, agency: 
 
 def finish_network(stations: List[Dict[str, Any]], source_network: str, country: str, country_code: str, agency: str, source_url: str, dose_component: str, extra: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
     """Drop stale stations and append the network summary."""
+    # Some feeds (Japan) list several recent readings per station; keep the newest one.
+    newest: Dict[Any, Dict[str, Any]] = {}
+    for event in stations:
+        key = event.get("station_id") or id(event)
+        if key not in newest or event["measured_at"] > newest[key]["measured_at"]:
+            newest[key] = event
+    stations = list(newest.values())
     fresh = [e for e in stations if is_fresh(e.get("measured_at"))]
     summary_extra = {"dose_component": dose_component, "stale_dropped": len(stations) - len(fresh)}
     if extra:

@@ -333,7 +333,7 @@
     "md_world_head": {
       "type": "splunk.markdown",
       "options": {
-        "markdown": "## Live world vs home\nLatest reading per station from public government networks: Germany, Finland, Austria, Switzerland (daily mean), Japan, Australia, United States (hourly) and Canada (terrestrial only, so it reads lower).",
+        "markdown": "## Live world vs home\nLatest reading per station from public government networks: Germany, Finland, Austria, Switzerland (daily mean), Japan, Australia, United States (hourly) and Canada (terrestrial only, so it reads lower). Comparisons use the average of the last 360 home readings (about one hour).",
         "fontColor": "#8B9BB4"
       }
     },
@@ -1217,21 +1217,21 @@
       "type": "ds.search",
       "name": "Home minus world",
       "options": {
-        "query": "index=radsensor sourcetype!=gov:radiation:json usvh=*\n| stats latest(usvh) as home_usvh\n| appendcols [\n  search index=radsensor sourcetype=gov:radiation:json collector=\"background_radiation-*\" event_type=station usvh=*\n  | stats latest(usvh) as usvh latest(_time) as last_time by country station_id\n  | stats median(usvh) as usvh by country\n  | stats median(usvh) as world_usvh\n]\n| eval delta_usvh=round(home_usvh-world_usvh, 4)\n| fields delta_usvh"
+        "query": "index=radsensor sourcetype!=gov:radiation:json usvh=*\n| head 360\n| stats avg(usvh) as home_usvh\n| appendcols [\n  search index=radsensor sourcetype=gov:radiation:json collector=\"background_radiation-*\" event_type=station usvh=*\n  | stats latest(usvh) as usvh latest(_time) as last_time by country station_id\n  | stats median(usvh) as usvh by country\n  | stats median(usvh) as world_usvh\n]\n| eval delta_usvh=round(home_usvh-world_usvh, 4)\n| fields delta_usvh"
       }
     },
     "ds_home_vs_world_ratio": {
       "type": "ds.search",
       "name": "Home over world",
       "options": {
-        "query": "index=radsensor sourcetype!=gov:radiation:json usvh=*\n| stats latest(usvh) as home_usvh\n| appendcols [\n  search index=radsensor sourcetype=gov:radiation:json collector=\"background_radiation-*\" event_type=station usvh=*\n  | stats latest(usvh) as usvh latest(_time) as last_time by country station_id\n  | stats median(usvh) as usvh by country\n  | stats median(usvh) as world_usvh\n]\n| eval ratio=round(home_usvh/world_usvh, 2)\n| fields ratio"
+        "query": "index=radsensor sourcetype!=gov:radiation:json usvh=*\n| head 360\n| stats avg(usvh) as home_usvh\n| appendcols [\n  search index=radsensor sourcetype=gov:radiation:json collector=\"background_radiation-*\" event_type=station usvh=*\n  | stats latest(usvh) as usvh latest(_time) as last_time by country station_id\n  | stats median(usvh) as usvh by country\n  | stats median(usvh) as world_usvh\n]\n| eval ratio=round(home_usvh/world_usvh, 2)\n| fields ratio"
       }
     },
     "ds_compare_status": {
       "type": "ds.search",
       "name": "Comparison status",
       "options": {
-        "query": "index=radsensor sourcetype!=gov:radiation:json usvh=*\n| stats latest(usvh) as home_usvh\n| appendcols [\n  search index=radsensor sourcetype=gov:radiation:json collector=\"background_radiation-*\" event_type=station usvh=*\n  | stats latest(usvh) as usvh latest(_time) as last_time by country station_id\n  | stats median(usvh) as usvh by country\n  | stats median(usvh) as world_usvh\n]\n| eval comparison=case(\n  isnull(world_usvh), \"Waiting for government feeds\",\n  isnull(home_usvh), \"Waiting for home sensor\",\n  home_usvh > world_usvh*1.5, \"Home reads HIGHER than the live world median\",\n  home_usvh < world_usvh*0.67, \"Home reads LOWER than the live world median\",\n  1=1, \"Home is in line with the live world median\")\n| fields comparison"
+        "query": "index=radsensor sourcetype!=gov:radiation:json usvh=*\n| head 360\n| stats avg(usvh) as home_usvh\n| appendcols [\n  search index=radsensor sourcetype=gov:radiation:json collector=\"background_radiation-*\" event_type=station usvh=*\n  | stats latest(usvh) as usvh latest(_time) as last_time by country station_id\n  | stats median(usvh) as usvh by country\n  | stats median(usvh) as world_usvh\n]\n| eval comparison=case(\n  isnull(world_usvh), \"Waiting for government feeds\",\n  isnull(home_usvh), \"Waiting for home sensor\",\n  home_usvh > world_usvh*1.5, \"Home reads HIGHER than the live world median\",\n  home_usvh < world_usvh*0.67, \"Home reads LOWER than the live world median\",\n  1=1, \"Home is in line with the live world median\")\n| fields comparison"
       }
     },
     "ds_live_counts": {
@@ -1268,14 +1268,14 @@
       "type": "ds.search",
       "name": "Home vs country medians",
       "options": {
-        "query": "index=radsensor sourcetype=gov:radiation:json collector=\"background_radiation-*\" event_type=station usvh=*\n| stats latest(usvh) as usvh latest(_time) as last_time by country station_id\n| stats median(usvh) as usvh by country\n| eval \"Country median\"=round(usvh, 4)\n| append [\n  search index=radsensor sourcetype!=gov:radiation:json usvh=*\n  | stats latest(usvh) as usvh\n  | eval country=\"Home sensor\", \"Home sensor\"=round(usvh, 4)\n]\n| sort - usvh\n| table country \"Country median\" \"Home sensor\""
+        "query": "index=radsensor sourcetype=gov:radiation:json collector=\"background_radiation-*\" event_type=station usvh=*\n| stats latest(usvh) as usvh latest(_time) as last_time by country station_id\n| stats median(usvh) as usvh by country\n| eval \"Country median\"=round(usvh, 4)\n| append [\n  search index=radsensor sourcetype!=gov:radiation:json usvh=*\n  | head 360\n  | stats avg(usvh) as usvh\n  | eval country=\"Home sensor\", \"Home sensor\"=round(usvh, 4)\n]\n| sort - usvh\n| table country \"Country median\" \"Home sensor\""
       }
     },
     "ds_country_table": {
       "type": "ds.search",
       "name": "Live radiation by country vs home",
       "options": {
-        "query": "index=radsensor sourcetype=gov:radiation:json collector=\"background_radiation-*\" event_type=station usvh=*\n| stats latest(usvh) as usvh latest(source_network) as source_network latest(dose_component) as dose_component latest(_time) as last_time by country station_id\n| stats count as stations median(usvh) as median_usvh min(usvh) as min_usvh max(usvh) as max_usvh max(last_time) as last_time first(source_network) as source_network first(dose_component) as dose_component by country\n| append [\n  | inputlookup typical_background.csv\n  | where region!=\"World\"\n  | rename region as country\n  | fields country typical_usvh\n]\n| stats first(*) as * by country\n| eval join_key=1\n| join type=left join_key [\n  search index=radsensor sourcetype!=gov:radiation:json usvh=*\n  | stats latest(usvh) as home_usvh\n  | eval join_key=1\n]\n| eval home_ratio=round(home_usvh/median_usvh, 2)\n| eval comparison=case(\n  isnull(median_usvh), \"No live data\",\n  isnull(home_usvh), \"Waiting for home\",\n  home_usvh > median_usvh*1.5, \"Home higher\",\n  home_usvh < median_usvh*0.67, \"Home lower\",\n  1=1, \"Similar\")\n| eval live=if(isnull(median_usvh), 0, 1)\n| eval last_reading=strftime(last_time, \"%Y-%m-%d %H:%M\")\n| foreach median_usvh min_usvh max_usvh home_usvh [ eval <<FIELD>>=round('<<FIELD>>', 4) ]\n| sort -live +country\n| table country source_network dose_component stations median_usvh min_usvh max_usvh typical_usvh home_usvh home_ratio comparison last_reading\n| rename country as Country source_network as Network dose_component as Dose stations as Stations median_usvh as \"Median uSv/h\" min_usvh as \"Min\" max_usvh as \"Max\" typical_usvh as \"Typical\" home_usvh as \"Home uSv/h\" home_ratio as \"Home / country\" comparison as Comparison last_reading as \"Last reading\""
+        "query": "index=radsensor sourcetype=gov:radiation:json collector=\"background_radiation-*\" event_type=station usvh=*\n| stats latest(usvh) as usvh latest(source_network) as source_network latest(dose_component) as dose_component latest(_time) as last_time by country station_id\n| stats count as stations median(usvh) as median_usvh min(usvh) as min_usvh max(usvh) as max_usvh max(last_time) as last_time first(source_network) as source_network first(dose_component) as dose_component by country\n| append [\n  | inputlookup typical_background.csv\n  | where region!=\"World\"\n  | rename region as country\n  | fields country typical_usvh\n]\n| stats first(*) as * by country\n| eval join_key=1\n| join type=left join_key [\n  search index=radsensor sourcetype!=gov:radiation:json usvh=*\n  | head 360\n  | stats avg(usvh) as home_usvh\n  | eval join_key=1\n]\n| eval home_ratio=round(home_usvh/median_usvh, 2)\n| eval comparison=case(\n  isnull(median_usvh), \"No live data\",\n  isnull(home_usvh), \"Waiting for home\",\n  home_usvh > median_usvh*1.5, \"Home higher\",\n  home_usvh < median_usvh*0.67, \"Home lower\",\n  1=1, \"Similar\")\n| eval live=if(isnull(median_usvh), 0, 1)\n| eval last_reading=strftime(last_time, \"%Y-%m-%d %H:%M\")\n| foreach median_usvh min_usvh max_usvh home_usvh [ eval <<FIELD>>=round('<<FIELD>>', 4) ]\n| sort -live +country\n| table country source_network dose_component stations median_usvh min_usvh max_usvh typical_usvh home_usvh home_ratio comparison last_reading\n| rename country as Country source_network as Network dose_component as Dose stations as Stations median_usvh as \"Median uSv/h\" min_usvh as \"Min\" max_usvh as \"Max\" typical_usvh as \"Typical\" home_usvh as \"Home uSv/h\" home_ratio as \"Home / country\" comparison as Comparison last_reading as \"Last reading\""
       }
     },
     "ds_compare_time": {
